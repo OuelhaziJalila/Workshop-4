@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:waiting_room_app/waiting_room_manager.dart';
+import 'package:provider/provider.dart';
+import 'package:waiting_room_app/queue_provider.dart';
 
 void main() {
-  runApp(const WaitingRoomApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => QueueProvider(),
+      child: const WaitingRoomApp(),
+    ),
+  );
 }
 
 class WaitingRoomApp extends StatelessWidget {
@@ -16,37 +22,26 @@ class WaitingRoomApp extends StatelessWidget {
   }
 }
 
-class WaitingRoomScreen extends StatefulWidget {
+class WaitingRoomScreen extends StatelessWidget {
   const WaitingRoomScreen({super.key});
 
   @override
-  State<WaitingRoomScreen> createState() => _WaitingRoomScreenState();
-}
-
-class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
-  final WaitingRoomManager _manager = WaitingRoomManager();
-  final TextEditingController _controller = TextEditingController();
-
-  void _addClient() {
-    if (_controller.text.isNotEmpty) {
-      setState(() {
-        _manager.addClient(_controller.text);
-        _controller.clear();
-      });
-    }
-  }
-
-  void _removeClient(String name) {
-    setState(() {
-      _manager.removeClient(name);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final TextEditingController _controller = TextEditingController();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Local Waiting Room'),
+        actions: [
+          IconButton(
+            key: const Key('nextClientButton'),
+            icon: const Icon(Icons.skip_next),
+            onPressed: () {
+              context.read<QueueProvider>().nextClient();
+            },
+            tooltip: 'Next Client',
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -62,26 +57,38 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                  onPressed: _addClient,
+                  onPressed: () {
+                    if (_controller.text.isNotEmpty) {
+                      context.read<QueueProvider>().addClient(_controller.text);
+                      _controller.clear();
+                    }
+                  },
                   child: const Text('Add'),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Text('Clients in Queue: ${_manager.clients.length}'),
+            // J'utilise context.watch() pour écouter les changements
+            Text('Clients in Queue: ${context.watch<QueueProvider>().clients.length}'),
             Expanded(
-              child: ListView.builder(
-                itemCount: _manager.clients.length,
-                itemBuilder: (context, index) {
-                  final clientName = _manager.clients[index];
-                  return Card(
-                    child: ListTile(
-                      title: Text(clientName),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete),
-                        onPressed: () => _removeClient(clientName),
-                      ),
-                    ),
+              child: Consumer<QueueProvider>(
+                builder: (context, queueProvider, child) {
+                  return ListView.builder(
+                    itemCount: queueProvider.clients.length,
+                    itemBuilder: (context, index) {
+                      final clientName = queueProvider.clients[index];
+                      return Card(
+                        child: ListTile(
+                          title: Text(clientName),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete),
+                            onPressed: () {
+                              context.read<QueueProvider>().removeClient(clientName);
+                            },
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
